@@ -342,28 +342,86 @@ public class ControlPrincipal {
     }
 
     private void generarPasosQuick(Hampon[] a, Comparator<Hampon> comp, int l, int r, boolean[] fijosArr) {
-        if (l >= r) { if (l == r) fijosArr[l] = true; return; }
-        Hampon pivote = a[r];
-        pasos.add(new Paso(etiquetas(a), subetiquetas(a), rango(l, r+1), new int[]{r}, toFijosArr(fijosArr),
-            "Pivote = " + pivote.getNombre() + " ($" + (int)pivote.getDineroRobado() + ") — particionando [" + l + ".." + r + "]"));
-        int i = l - 1;
-        for (int j = l; j < r; j++) {
-            iteraciones++;
-            if (comp.compare(a[j], pivote) < 0) {
-                i++;
-                pasos.add(new Paso(etiquetas(a), subetiquetas(a), new int[]{j, i}, new int[]{j, i}, toFijosArr(fijosArr),
-                    a[j].getNombre() + " < pivote → intercambiar con posición " + i));
-                swap(a, i, j);
-            } else {
-                pasos.add(new Paso(etiquetas(a), subetiquetas(a), new int[]{j}, null, toFijosArr(fijosArr),
-                    a[j].getNombre() + " ≥ pivote → no mover"));
-            }
+        if (r - l < 1) { if (l == r) fijosArr[l] = true; return; }
+
+        int mid = (l + r) / 2;
+
+        // Paso: mostrar los tres candidatos al pivote
+        pasos.add(new Paso(etiquetas(a), subetiquetas(a),
+            new int[]{l, mid, r}, null, toFijosArr(fijosArr),
+            "Candidatos a pivote: [" + l + "]=" + a[l].getNombre() +
+            "  [" + mid + "]=" + a[mid].getNombre() +
+            "  [" + r + "]=" + a[r].getNombre()));
+
+        // Ordenar los tres para encontrar la mediana
+        if (comp.compare(a[l], a[mid]) > 0) swap(a, l, mid);
+        if (comp.compare(a[l], a[r])   > 0) swap(a, l, r);
+        if (comp.compare(a[mid], a[r]) > 0) swap(a, mid, r);
+
+        if (r - l == 2) {
+            // Solo 3 elementos, ya ordenados
+            fijosArr[l] = true; fijosArr[mid] = true; fijosArr[r] = true;
+            pasos.add(new Paso(etiquetas(a), subetiquetas(a),
+                null, null, toFijosArr(fijosArr),
+                "Segmento de 3 elementos ordenado directamente"));
+            iteraciones += 3;
+            return;
         }
-        swap(a, i + 1, r);
-        int pi = i + 1;
+
+        // Pivote = mediana, moverlo a la ultima posicion
+        Hampon pivote = a[mid];
+        swap(a, mid, r);
+        int pivIdx = r;
+
+        pasos.add(new Paso(etiquetas(a), subetiquetas(a),
+            new int[]{pivIdx}, new int[]{pivIdx}, toFijosArr(fijosArr),
+            "Pivote = " + pivote.getNombre() + " ($" + (int)pivote.getDineroRobado() +
+            ") colocado en ultima posicion [" + pivIdx + "]"));
+
+        // Particion con dos punteros: barren todo excepto la ultima posicion (pivote)
+        int fl = l;
+        int fr = r - 1;
+
+        while (true) {
+            iteraciones++;
+            // Buscar fromLeft: primer elemento >= pivote
+            while (fl <= fr && comp.compare(a[fl], pivote) < 0) {
+                pasos.add(new Paso(etiquetas(a), subetiquetas(a),
+                    new int[]{fl, pivIdx}, null, toFijosArr(fijosArr),
+                    "fromLeft [" + fl + "]=" + a[fl].getNombre() + " < pivote, avanzar"));
+                fl++; iteraciones++;
+            }
+            // Buscar fromRight: primer elemento <= pivote
+            while (fr >= fl && comp.compare(a[fr], pivote) > 0) {
+                pasos.add(new Paso(etiquetas(a), subetiquetas(a),
+                    new int[]{fr, pivIdx}, null, toFijosArr(fijosArr),
+                    "fromRight [" + fr + "]=" + a[fr].getNombre() + " > pivote, retroceder"));
+                fr--; iteraciones++;
+            }
+
+            if (fl >= fr) break;
+
+            pasos.add(new Paso(etiquetas(a), subetiquetas(a),
+                new int[]{fl, fr, pivIdx}, new int[]{fl, fr}, toFijosArr(fijosArr),
+                "Intercambiar fromLeft [" + fl + "]=" + a[fl].getNombre() +
+                " con fromRight [" + fr + "]=" + a[fr].getNombre()));
+            swap(a, fl, fr);
+            fl++; fr--;
+        }
+
+        // Colocar pivote en su posicion final
+        pasos.add(new Paso(etiquetas(a), subetiquetas(a),
+            new int[]{fl, pivIdx}, new int[]{fl, pivIdx}, toFijosArr(fijosArr),
+            "fromLeft >= fromRight: colocar pivote " + pivote.getNombre() +
+            " en posicion final " + fl));
+        swap(a, fl, pivIdx);
+        int pi = fl;
         fijosArr[pi] = true;
-        pasos.add(new Paso(etiquetas(a), subetiquetas(a), null, null, toFijosArr(fijosArr),
-            "Pivote " + a[pi].getNombre() + " queda fijo en posición " + pi));
+
+        pasos.add(new Paso(etiquetas(a), subetiquetas(a),
+            null, null, toFijosArr(fijosArr),
+            "Pivote " + a[pi].getNombre() + " fijo en [" + pi + "] — izquierda menor, derecha mayor"));
+
         generarPasosQuick(a, comp, l, pi - 1, fijosArr);
         generarPasosQuick(a, comp, pi + 1, r, fijosArr);
     }
@@ -458,32 +516,85 @@ public class ControlPrincipal {
 
     private void generarPasosQuickP(Politico[] a, Comparator<Politico> comp, int l, int r,
                                      boolean[] fijosArr, String[] etiq, String[] sub) {
-        if (l >= r) { if (l == r) fijosArr[l] = true; return; }
-        Politico pivote = a[r];
+        if (r - l < 1) { if (l == r) fijosArr[l] = true; return; }
+
+        int mid = (l + r) / 2;
+
         syncEtiquetas(a, etiq, sub);
-        pasos.add(new Paso(etiq.clone(), sub.clone(), rango(l, r+1), new int[]{r}, toFijosArr(fijosArr),
-            "Pivote = " + pivote.getNombre() + " — particionando [" + l + ".." + r + "]"));
-        int i = l - 1;
-        for (int j = l; j < r; j++) {
-            iteraciones++;
-            if (comp.compare(a[j], pivote) < 0) {
-                i++;
-                swapP(a, i, j);
-                syncEtiquetas(a, etiq, sub);
-                pasos.add(new Paso(etiq.clone(), sub.clone(), new int[]{j, i}, new int[]{j, i}, toFijosArr(fijosArr),
-                    a[i].getNombre() + " < pivote → intercambiar"));
-            } else {
-                syncEtiquetas(a, etiq, sub);
-                pasos.add(new Paso(etiq.clone(), sub.clone(), new int[]{j}, null, toFijosArr(fijosArr),
-                    a[j].getNombre() + " ≥ pivote → no mover"));
-            }
+        pasos.add(new Paso(etiq.clone(), sub.clone(),
+            new int[]{l, mid, r}, null, toFijosArr(fijosArr),
+            "Candidatos a pivote: [" + l + "]=" + a[l].getNombre() +
+            "  [" + mid + "]=" + a[mid].getNombre() +
+            "  [" + r + "]=" + a[r].getNombre()));
+
+        if (comp.compare(a[l], a[mid]) > 0) swapP(a, l, mid);
+        if (comp.compare(a[l], a[r])   > 0) swapP(a, l, r);
+        if (comp.compare(a[mid], a[r]) > 0) swapP(a, mid, r);
+
+        if (r - l == 2) {
+            fijosArr[l] = true; fijosArr[mid] = true; fijosArr[r] = true;
+            syncEtiquetas(a, etiq, sub);
+            pasos.add(new Paso(etiq.clone(), sub.clone(),
+                null, null, toFijosArr(fijosArr),
+                "Segmento de 3 elementos ordenado directamente"));
+            iteraciones += 3;
+            return;
         }
-        swapP(a, i + 1, r);
-        int pi = i + 1;
-        fijosArr[pi] = true;
+
+        Politico pivote = a[mid];
+        swapP(a, mid, r);
+        int pivIdx = r;
+
         syncEtiquetas(a, etiq, sub);
-        pasos.add(new Paso(etiq.clone(), sub.clone(), null, null, toFijosArr(fijosArr),
-            "Pivote " + a[pi].getNombre() + " queda fijo en posición " + pi));
+        pasos.add(new Paso(etiq.clone(), sub.clone(),
+            new int[]{pivIdx}, new int[]{pivIdx}, toFijosArr(fijosArr),
+            "Pivote = " + pivote.getNombre() + " ($" + (int)pivote.getSobornoPretendido() +
+            ") colocado en ultima posicion [" + pivIdx + "]"));
+
+        int fl = l;
+        int fr = r - 1;
+
+        while (true) {
+            iteraciones++;
+            while (fl <= fr && comp.compare(a[fl], pivote) < 0) {
+                syncEtiquetas(a, etiq, sub);
+                pasos.add(new Paso(etiq.clone(), sub.clone(),
+                    new int[]{fl, pivIdx}, null, toFijosArr(fijosArr),
+                    "fromLeft [" + fl + "]=" + a[fl].getNombre() + " < pivote, avanzar"));
+                fl++; iteraciones++;
+            }
+            while (fr >= fl && comp.compare(a[fr], pivote) > 0) {
+                syncEtiquetas(a, etiq, sub);
+                pasos.add(new Paso(etiq.clone(), sub.clone(),
+                    new int[]{fr, pivIdx}, null, toFijosArr(fijosArr),
+                    "fromRight [" + fr + "]=" + a[fr].getNombre() + " > pivote, retroceder"));
+                fr--; iteraciones++;
+            }
+
+            if (fl >= fr) break;
+
+            syncEtiquetas(a, etiq, sub);
+            pasos.add(new Paso(etiq.clone(), sub.clone(),
+                new int[]{fl, fr, pivIdx}, new int[]{fl, fr}, toFijosArr(fijosArr),
+                "Intercambiar fromLeft [" + fl + "]=" + a[fl].getNombre() +
+                " con fromRight [" + fr + "]=" + a[fr].getNombre()));
+            swapP(a, fl, fr);
+            fl++; fr--;
+        }
+
+        syncEtiquetas(a, etiq, sub);
+        pasos.add(new Paso(etiq.clone(), sub.clone(),
+            new int[]{fl, pivIdx}, new int[]{fl, pivIdx}, toFijosArr(fijosArr),
+            "fromLeft >= fromRight: colocar pivote " + pivote.getNombre() + " en posicion final " + fl));
+        swapP(a, fl, pivIdx);
+        int pi = fl;
+        fijosArr[pi] = true;
+
+        syncEtiquetas(a, etiq, sub);
+        pasos.add(new Paso(etiq.clone(), sub.clone(),
+            null, null, toFijosArr(fijosArr),
+            "Pivote " + a[pi].getNombre() + " fijo en [" + pi + "] — izquierda menor, derecha mayor"));
+
         generarPasosQuickP(a, comp, l, pi - 1, fijosArr, etiq, sub);
         generarPasosQuickP(a, comp, pi + 1, r, fijosArr, etiq, sub);
     }

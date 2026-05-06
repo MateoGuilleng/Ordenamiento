@@ -1,13 +1,16 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package co.udistrital.modelo;
 
-public class Hampon {
+import java.util.Comparator;
+
+public class Hampon implements Comparable<Hampon> {
+
     private String nombre;
     private int edad;
     private double dineroRobado;
+
+    // Comparators para los distintos criterios de ordenamiento
+    public static final Comparator<Hampon> POR_DINERO = Comparator.comparingDouble(Hampon::getDineroRobado);
+    public static final Comparator<Hampon> POR_EDAD = Comparator.comparingInt(Hampon::getEdad);
 
     public Hampon(String nombre, int edad, double dineroRobado) {
         this.nombre = nombre;
@@ -15,12 +18,28 @@ public class Hampon {
         this.dineroRobado = dineroRobado;
     }
 
-    public String getNombre() { return nombre; }
-    public int getEdad() { return edad; }
-    public double getDineroRobado() { return dineroRobado; }
+    public String getNombre() {
+        return nombre;
+    }
+
+    public int getEdad() {
+        return edad;
+    }
+
+    public double getDineroRobado() {
+        return dineroRobado;
+    }
+
+    /**
+     * Orden natural: por dinero robado (menor a mayor)
+     */
+    @Override
+    public int compareTo(Hampon otro) {
+        return POR_DINERO.compare(this, otro);
+    }
 
     @Override
     public String toString() {
-        return String.format("E:%d | $%s", edad, (int)dineroRobado);
+        return String.format("%s | %da | $%d", nombre, edad, (int) dineroRobado);
     }
 }

@@ -1,49 +1,78 @@
 package co.udistrital.modelo.estrategia;
 
+import java.util.Comparator;
+import java.util.Objects;
+
 import co.udistrital.modelo.ListaEnlazadaSimple;
 import co.udistrital.modelo.Nodo;
-import java.util.Comparator;
 
 /**
- * Insertion Sort: construye la lista ordenada un elemento a la vez,
- * re-enlazando nodos (no intercambia datos).
- * Complejidad: O(n^2) peor caso, O(n) mejor caso.
+ * Implementación de la {@link EstrategiaOrdenamiento} utilizando el algoritmo
+ * de Inserción (Insertion Sort). Este algoritmo construye la lista ordenada
+ * final un elemento a la vez, tomando elementos de la lista de entrada y
+ * colocándolos en su posición correcta dentro de una sublista ya ordenada. Es
+ * eficiente para listas pequeñas o casi ordenadas.
+ *
+ * <p>
+ * Esta implementación modifica los enlaces {@code siguiente} de los
+ * {@link Nodo}s para reordenar la lista.</p>
+ *
+ * <p>
+ * Complejidad Temporal: O(n^2) en peor y caso promedio, O(n) en mejor caso (ya
+ * ordenada).</p>
+ * <p>
+ * Complejidad Espacial: O(1) (ordenación in situ).</p>
+ *
+ * @param <T> El tipo de elementos en la lista, debe ser {@link Comparable}.
+ * @author devapps
+ * @version 1.1
  */
-public class OrdenamientoInsercion<T> implements EstrategiaOrdenamiento<T> {
+public class OrdenamientoInsercion<T extends Comparable<T>> implements EstrategiaOrdenamiento<T> {
+
+    private Nodo<T> cabezaOrdenada;
+
+    @Override
+    public long ordenar(ListaEnlazadaSimple<T> lista) {
+        return ordenar(lista, Comparator.naturalOrder());
+    }
 
     @Override
     public long ordenar(ListaEnlazadaSimple<T> lista, Comparator<T> comparador) {
-        if (lista.getTamanno() < 2) return 0;
+        Objects.requireNonNull(lista, "La lista a ordenar no puede ser null.");
+        if (lista.getTamanno() <= 1) return 0;
 
         long iteraciones = 0;
-        Nodo<T> cabezaOrdenada = null;
         Nodo<T> actualOriginal = lista.getCabeza();
+        this.cabezaOrdenada = null;
 
         while (actualOriginal != null) {
             Nodo<T> siguienteOriginal = actualOriginal.getSiguiente();
-
-            // Insertar actualOriginal en la posición correcta de la sublista ordenada
-            if (cabezaOrdenada == null ||
-                    comparador.compare(cabezaOrdenada.getDato(), actualOriginal.getDato()) >= 0) {
-                actualOriginal.setSiguiente(cabezaOrdenada);
-                cabezaOrdenada = actualOriginal;
-                iteraciones++;
-            } else {
-                Nodo<T> cursor = cabezaOrdenada;
-                while (cursor.getSiguiente() != null &&
-                        comparador.compare(cursor.getSiguiente().getDato(), actualOriginal.getDato()) < 0) {
-                    cursor = cursor.getSiguiente();
-                    iteraciones++;
-                }
-                iteraciones++;
-                actualOriginal.setSiguiente(cursor.getSiguiente());
-                cursor.setSiguiente(actualOriginal);
-            }
-
+            iteraciones += insertarEnOrden(actualOriginal, comparador);
             actualOriginal = siguienteOriginal;
         }
 
-        lista.setCabeza(cabezaOrdenada);
+        lista.setCabeza(this.cabezaOrdenada);
+        return iteraciones;
+    }
+
+    private long insertarEnOrden(Nodo<T> nodoAInsertar, Comparator<T> comparador) {
+        long iteraciones = 0;
+        if (this.cabezaOrdenada == null
+                || comparador.compare(this.cabezaOrdenada.getDato(), nodoAInsertar.getDato()) >= 0) {
+            nodoAInsertar.setSiguiente(this.cabezaOrdenada);
+            this.cabezaOrdenada = nodoAInsertar;
+            iteraciones++;
+        } else {
+            Nodo<T> actual = this.cabezaOrdenada;
+            while (actual.getSiguiente() != null
+                    && comparador.compare(actual.getSiguiente().getDato(), nodoAInsertar.getDato()) < 0) {
+                actual = actual.getSiguiente();
+                iteraciones++;
+            }
+            iteraciones++;
+            nodoAInsertar.setSiguiente(actual.getSiguiente());
+            actual.setSiguiente(nodoAInsertar);
+        }
         return iteraciones;
     }
 }
